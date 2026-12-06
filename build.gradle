@@ -76,7 +76,7 @@ def argfile = tasks.register('tornadoArgfile') {
 def launcher = javaToolchains.launcherFor { languageVersion = JavaLanguageVersion.of(25) }
 
 // one task per script and backend: runXxxCpu (Vector API) and runXxxGpu (TornadoVM, Metal on a Mac)
-['OnnxCheck', 'WeightsCheck', 'Train', 'Viewer', 'Sample'].each { name ->
+['OnnxCheck', 'WeightsCheck', 'Train', 'Viewer', 'Sample', 'Forming'].each { name ->
     tasks.register("run${name}Cpu", JavaExec) {
         group = 'butterflies'
         javaLauncher = launcher
