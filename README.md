@@ -1,6 +1,6 @@
 # groovy-butterflies
 
-Spike: a Groovy take on Justin McLean's
+Companion code for the Apache Groovy blog post "Butterflies from noise: a diffusion model in Groovy": a Groovy take on Justin McLean's
 [esp32-diffusion](https://github.com/justinmclean/esp32-diffusion) (MIT), which draws
 butterflies from noise with a 0.17 M parameter diffusion UNet. Here it runs on the JVM with
 [jitNN](https://github.com/beestream-ai/jitNN) 0.1.0-alpha, on the CPU (Vector API) or the GPU
