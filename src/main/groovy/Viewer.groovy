@@ -105,7 +105,7 @@ draw = {
                         strip.children[step - 1].image = img
                         progress.progress = step / n
                     }
-                    if (wait) Thread.sleep(wait)
+                    if (wait) sleep(wait)
                 }
                 double total = (System.nanoTime() - start) / 1e9d, network = inNetwork / 1e9d
                 ui.fxLater {
