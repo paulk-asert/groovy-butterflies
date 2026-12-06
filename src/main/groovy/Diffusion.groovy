@@ -20,8 +20,6 @@
 
 import groovy.transform.CompileStatic
 
-import javax.imageio.ImageIO
-import java.awt.image.BufferedImage
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.util.function.BiFunction
@@ -116,28 +114,23 @@ class Diffusion {
         rgb
     }
 
-    // whole butterflies: each left half beside its mirror image, in a grid, scaled up
-    static BufferedImage grid(float[] x, int cols = 8, int scale = 2) {
+    // whole butterflies: each left half beside its mirror image, in a grid, scaled up;
+    // [pixels (0xRRGGBB), width, height]
+    static List gridPixels(float[] x, int cols = 8, int scale = 2) {
         int n = x.length.intdiv(SIZE), rows = (n + cols - 1).intdiv(cols)
-        int cw = 2 * W + 2, chh = H + 2
-        def img = new BufferedImage(cols * cw * scale, rows * chh * scale, BufferedImage.TYPE_INT_RGB)
-        def g = img.createGraphics()
-        g.color = new java.awt.Color(30, 31, 36)
-        g.fillRect(0, 0, img.width, img.height)
-        g.dispose()
+        int cw = 2 * W + 2, chh = H + 2, width = cols * cw * scale, height = rows * chh * scale
+        def pixels = new int[width * height]
+        Arrays.fill(pixels, 0x1e1f24)
         for (int i in 0..<n) {
             int ox = (i % cols) * cw, oy = i.intdiv(cols) * chh
             for (int r in 0..<H) for (int col in 0..<2 * W) {
                 int rgb = rgb(x, i, r, col < W ? col : 2 * W - 1 - col)
-                for (int dy in 0..<scale) for (int dx in 0..<scale) img.setRGB((ox + col) * scale + dx, (oy + r) * scale + dy, rgb)
+                for (int dy in 0..<scale) for (int dx in 0..<scale) {
+                    pixels[((oy + r) * scale + dy) * width + (ox + col) * scale + dx] = rgb
+                }
             }
         }
-        img
+        [pixels, width, height]
     }
 
-    static void save(BufferedImage img, String path) {
-        def f = new File(path)
-        f.parentFile?.mkdirs()
-        ImageIO.write(img, 'png', f)
-    }
 }

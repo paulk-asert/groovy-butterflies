@@ -1,0 +1,6 @@
+{
+  "reflection": [
+    { "type": { "proxy": ["java.util.function.Supplier"] } },
+    { "type": { "proxy": ["java.util.function.BiFunction"] } }
+  ]
+}

@@ -27,6 +27,7 @@ import ai.beestream.jitnn.nn.optim.LRScheduler
 import java.nio.file.Path
 
 import static Diffusion.*
+import static Pictures.*
 
 int steps = Integer.getInteger('steps', 20_000), batchSize = Integer.getInteger('batch', 64)
 int every = Integer.getInteger('every', 2_500)

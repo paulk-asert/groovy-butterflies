@@ -22,6 +22,7 @@ import ai.beestream.jitnn.JitnnRuntime
 import ai.beestream.jitnn.Tensor
 
 import static Diffusion.*
+import static Pictures.*
 
 def models = new File(args ? args[0] : 'models')
 println "jitNN backend: ${JitnnRuntime.backend()}${JitnnRuntime.onMetal() ? ' (Metal)' : ''}"

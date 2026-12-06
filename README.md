@@ -102,3 +102,50 @@ Gotchas met on the way:
   the JVM (and an empty window) alive; the viewer catches it and exits.
 - JavaFX is on the class path (not the module path), alongside TornadoVM's modules; that works,
   with JavaFX's "Unsupported JavaFX configuration" warning.
+
+## Step 4: a GraalVM native image, drawing on the GPU
+
+`Sample.groovy` is a small command-line sampler: `Sample [count] [seed] [steps] [file.png]`.
+TornadoVM 8.x's kernel compiler is plain Java, so `tornado-native-image` can build the whole
+thing (Groovy runtime, jitNN, TornadoVM runtime, Metal driver and kernel compiler) into one
+executable. It traces a GPU run with the native-image agent, then builds:
+
+```bash
+GRAALVM_HOME=~/.sdkman/candidates/java/25.2.4-graalce ./gradlew nativeSample   # ~45 s, ~3.5 GB peak
+./build/native/butterflies 8 0 10 out/native.png
+```
+
+![Eight butterflies from the native image](docs/native-sample.png)
+
+Same seed, same picture: the native image's PNG is byte-identical to the JVM's.
+Timings on an M4 Pro (8 butterflies, 10 steps, warm Metal shader cache, median of 3):
+
+| | JVM (JDK 25) | JVM + Leyden AOT cache | Native image |
+|---|---|---|---|
+| Before `main` | ~190 ms | ~145 ms | ~9 ms |
+| Load weights | ~110 ms | ~95 ms | ~14 ms |
+| Compile the GPU plan | ~1,390 ms | ~1,290 ms | ~945 ms |
+| 10 steps | ~112 ms | ~108 ms | ~120 ms |
+| **Wall clock** | **~1.9 s** | **~1.74 s** | **~1.12 s** |
+
+The executable is 57.7 MB. Compiling the GPU plan (TornadoVM's kernel compiler plus Metal)
+dominates; the image runs it about a third faster since the compiler itself is precompiled.
+
+Findings:
+- **Dynamic Groovy works in the image** (Groovy 7 ships reachability metadata for its own
+  runtime; the agent records what the scripts do), with one gap: in a native image Groovy
+  coerces a closure to a functional interface (`Grad.inference { ... }` → `Supplier`) through
+  `IndyInterface.aotDispatch` and a dynamic proxy, a path the JVM never takes, so the tracing
+  agent never records it (`MissingReflectionRegistrationError` for a `Supplier` proxy).
+  `src/main/resources/META-INF/native-image/groovy-butterflies/reachability-metadata.json`
+  registers the two proxies. Possible Groovy improvement: have the agent run see that path, or
+  document it next to GROOVY-12365.
+- **No AWT:** the sampler writes its PNG with a 40-line `Png` class (`Deflater` + `CRC32`), and
+  the AWT helpers live in `Pictures`, so the image bundles no AWT libraries.
+- **Single-byte writes are slow natively:** writing the PNG a byte at a time through
+  `DeflaterOutputStream` took ~900 ms in the image against ~130 ms on the JVM (the JIT hides
+  it); one bulk write takes ~14 ms.
+- `tornado-native-image` worked as documented on Metal (its published measurements are CUDA on
+  Linux). It still passes `--no-fallback`, which GraalVM 25.2 reports as deprecated.
+- The Leyden cache warns that it skips Groovy's shaded ASM classes ("Unlinked class not
+  supported"); it is used anyway.

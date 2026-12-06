@@ -76,13 +76,13 @@ def argfile = tasks.register('tornadoArgfile') {
 def launcher = javaToolchains.launcherFor { languageVersion = JavaLanguageVersion.of(25) }
 
 // one task per script and backend: runXxxCpu (Vector API) and runXxxGpu (TornadoVM, Metal on a Mac)
-['OnnxCheck', 'WeightsCheck', 'Train', 'Viewer'].each { name ->
+['OnnxCheck', 'WeightsCheck', 'Train', 'Viewer', 'Sample'].each { name ->
     tasks.register("run${name}Cpu", JavaExec) {
         group = 'butterflies'
         javaLauncher = launcher
         classpath = sourceSets.main.runtimeClasspath
         mainClass = name
-        args file('models').path
+        args(name == 'Sample' ? providers.gradleProperty('sampleArgs').getOrElse('').tokenize() : [file('models').path])
         systemProperties project.properties.subMap(['steps', 'batch', 'lr', 'every', 'shot', 'net', 'seed'])
         jvmArgs '--add-modules', 'jdk.incubator.vector', '--enable-native-access=ALL-UNNAMED', '-Djitnn.backend=cpu'
     }
@@ -92,9 +92,32 @@ def launcher = javaToolchains.launcherFor { languageVersion = JavaLanguageVersio
         javaLauncher = launcher
         classpath = sourceSets.main.runtimeClasspath.filter { !it.name.startsWith('tornado-api') }
         mainClass = name
-        args file('models').path
+        args(name == 'Sample' ? providers.gradleProperty('sampleArgs').getOrElse('').tokenize() : [file('models').path])
         systemProperties project.properties.subMap(['steps', 'batch', 'lr', 'every', 'shot', 'net', 'seed'])
         jvmArgs "@${layout.buildDirectory.file('tornado.args').get().asFile}"
         jvmArgs((providers.gradleProperty('jitnnFlags').getOrElse('')).tokenize())
     }
+}
+
+// The class path for a native image of Sample: our classes, Groovy, groovy-json and jitNN, nothing else
+def nativeClasspath = files(sourceSets.main.output.classesDirs, sourceSets.main.output.resourcesDir) + sourceSets.main.runtimeClasspath.filter {
+    it.name ==~ /(groovy|groovy-json)-\d.*\.jar|jitnn-.*\.jar/
+}
+tasks.register('printNativeClasspath') {
+    dependsOn 'classes'
+    doLast { println nativeClasspath.asPath }
+}
+
+// ./gradlew nativeSample: trace on the GPU, then build build/native/butterflies (needs GRAALVM_HOME,
+// a GraalVM for JDK 25+, or -PgraalvmHome)
+tasks.register('nativeSample', Exec) {
+    group = 'butterflies'
+    dependsOn 'classes'
+    def out = layout.buildDirectory.dir('native').get().asFile
+    def graal = providers.gradleProperty('graalvmHome').orElse(providers.environmentVariable('GRAALVM_HOME'))
+    doFirst { out.mkdirs() }
+    environment 'TORNADOVM_HOME', tornadoHome.get()
+    environment 'GRAALVM_HOME', graal.getOrElse('')
+    commandLine "${tornadoHome.get()}/bin/tornado-native-image", '-cp', nativeClasspath.asPath,
+        '-o', "$out/butterflies", 'Sample', '8', '0', '10', "$out/trace.png"
 }
