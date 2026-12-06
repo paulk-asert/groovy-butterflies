@@ -87,7 +87,7 @@ Choose the network (trained in Groovy, or Justin's PyTorch weights), the number 
 
 | | Network time per butterfly |
 |---|---|
-| CoreS3 (ESP32-S3, 8-bit), 10 steps | ~3.2 s (Justin's README; ~4.6 s for 20 steps of the model alone was before he halved the steps) |
+| CoreS3 (ESP32-S3, 8-bit) | 4.6 s for 20 steps (Justin's README); his app uses 10 steps, 3.2 s per butterfly including drawing the screen |
 | M4 Pro GPU via jitNN/TornadoVM Metal, 10 steps | ~38 ms |
 | M4 Pro GPU, 20 steps | ~68 ms |
 
@@ -100,4 +100,5 @@ Gotchas met on the way:
   `setArgb(int, int, int)` isn't found; `0xff << 24 | rgb` stays an `int`.
 - An exception in `fxBuilder`/`fx` on the main thread kills `main`, but the JavaFX thread keeps
   the JVM (and an empty window) alive; the viewer catches it and exits.
-- JavaFX is on the class path (not the module path), alongside TornadoVM's modules; that works.
+- JavaFX is on the class path (not the module path), alongside TornadoVM's modules; that works,
+  with JavaFX's "Unsupported JavaFX configuration" warning.
