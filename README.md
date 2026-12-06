@@ -29,3 +29,44 @@ Results on an M4 Pro (4 butterflies, 10 DDIM steps, batch 4):
 | TornadoVM Metal | 1.7e-6 | 6.1e-6 | ~155-180 ms |
 
 Both are far below one 8-bit colour level; the PNGs in `out/` match PyTorch's.
+
+## Step 2: the network in Groovy, trained on the GPU
+
+- `Butterflies.groovy` reads the 1,000 Smithsonian photos (CC0) from Hugging Face's Parquet file
+  with Apache Parquet's `parquet-java` 1.18.2, then flattens, squares and shrinks them and splits each
+  into a left half and a mirrored right half (2,000 training halves).
+- `HalfUNet.groovy` is Justin's network (24/48/96 channels, big 3x3 layers split depthwise +
+  pointwise) on jitNN: 169,731 parameters. `./gradlew runWeightsCheckCpu` loads his trained
+  weights into it and matches PyTorch to 6e-6 after 10 steps, so it is the same network.
+- `Train.groovy`: v-prediction, cosine schedule, Adam 2e-3 with warm-up + cosine decay, gradient
+  clipping, an EMA copy of the weights updated inside the compiled step (`Tensor.assign`).
+  `./gradlew runTrainGpu -Psteps=20000 -Pevery=5000`.
+
+| Backend (M4 Pro) | ms per step (batch 64) |
+|---|---|
+| jitNN CPU (Vector API) | ~530 |
+| jitNN on TornadoVM Metal | ~55 (20,000 steps in 18.3 min) |
+
+The raw model draws recognisable butterflies after 2,000 steps (under 2 minutes).
+
+### Parquet findings
+
+- **parquet-java can't read a file with no Hadoop at all** (1.18.2), even through
+  `LocalInputFile` + `PlainParquetConfiguration`: `ParquetReadOptions.Builder`'s constructor calls
+  `HadoopCodecs.newFactory` (hadoop-common) and `ParquetInputFormat.getFilter` (which extends
+  hadoop-mapreduce's `FileInputFormat`), and the default `CodecFactory` builds a full Hadoop
+  `Configuration` (Woodstox and more) just to find Snappy.
+- What works: `hadoop-common` and `hadoop-mapreduce-client-core` **without their dependencies**,
+  plus a 25-line `CompressionCodecFactory` that decompresses Snappy with snappy-java.
+- **Groovy compiler:** a dynamic Groovy anonymous subclass of `ParquetReader.Builder`, and even a
+  `@CompileStatic` call to `ParquetFileReader.open(InputFile)`, fail to compile without Hadoop
+  on the compile class path: the compiler resolves *every* method signature of the class
+  (`DecompiledClassNode.lazyInitMembers` / `StaticTypeCheckingVisitor.findMethod`), including
+  overloads taking `Configuration`/`Path`. (Not yet checked how javac handles the same call;
+  if it compiles there, this is a possible Groovy improvement.)
+- matrix-parquet 0.7.0 depends on full `hadoop-common` + `hadoop-mapreduce-client-core`
+  (transitively), so it would make a native image harder; not used.
+
+After 20,000 steps (EMA weights, 10 sampling steps, the same 32 starting noises; final loss 0.076):
+
+![Butterflies from the Groovy-trained network](docs/groovy-trained-20000.png)

@@ -33,6 +33,14 @@ repositories {
 
 dependencies {
     implementation "org.apache.groovy:groovy:$groovyVersion"
+    implementation "org.apache.groovy:groovy-json:$groovyVersion"
+    // Parquet: LocalInputFile + the example Group API, with our own Snappy codec factory.
+    // parquet-hadoop leaves Hadoop to the user ('provided'), but ParquetReadOptions.Builder still
+    // loads a few Hadoop classes (and Groovy's compiler reads every ParquetFileReader signature),
+    // so two Hadoop jars come along, without any of their dependencies.
+    implementation "org.apache.parquet:parquet-hadoop:$parquetVersion"
+    implementation("org.apache.hadoop:hadoop-common:$hadoopVersion") { transitive = false }
+    implementation("org.apache.hadoop:hadoop-mapreduce-client-core:$hadoopVersion") { transitive = false }
     // jitNN is a pre-release that isn't on Maven Central yet: the one-jar from its GitHub release
     implementation files("libs/jitnn-${jitnnVersion}.jar")
     // TornadoVM's API: on the class path for compiling and the CPU backend; the SDK provides it on the GPU
@@ -57,13 +65,14 @@ def argfile = tasks.register('tornadoArgfile') {
 def launcher = javaToolchains.launcherFor { languageVersion = JavaLanguageVersion.of(25) }
 
 // one task per script and backend: runXxxCpu (Vector API) and runXxxGpu (TornadoVM, Metal on a Mac)
-['OnnxCheck'].each { name ->
+['OnnxCheck', 'WeightsCheck', 'Train'].each { name ->
     tasks.register("run${name}Cpu", JavaExec) {
         group = 'butterflies'
         javaLauncher = launcher
         classpath = sourceSets.main.runtimeClasspath
         mainClass = name
         args file('models').path
+        systemProperties project.properties.subMap(['steps', 'batch', 'lr', 'every'])
         jvmArgs '--add-modules', 'jdk.incubator.vector', '--enable-native-access=ALL-UNNAMED', '-Djitnn.backend=cpu'
     }
     tasks.register("run${name}Gpu", JavaExec) {
@@ -73,6 +82,7 @@ def launcher = javaToolchains.launcherFor { languageVersion = JavaLanguageVersio
         classpath = sourceSets.main.runtimeClasspath.filter { !it.name.startsWith('tornado-api') }
         mainClass = name
         args file('models').path
+        systemProperties project.properties.subMap(['steps', 'batch', 'lr', 'every'])
         jvmArgs "@${layout.buildDirectory.file('tornado.args').get().asFile}"
         jvmArgs((providers.gradleProperty('jitnnFlags').getOrElse('')).tokenize())
     }

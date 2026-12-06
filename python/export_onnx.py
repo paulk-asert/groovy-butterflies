@@ -37,6 +37,7 @@ dummy = torch.zeros(1, 4, H, W)
 torch.onnx.export(model, dummy, f"{OUT}/butterfly.onnx", input_names=["x"], output_names=["v"],
                   dynamic_axes={"x": {0: "n"}, "v": {0: "n"}}, opset_version=17, dynamo=False)
 save_file({k: v.contiguous() for k, v in model.state_dict().items()}, f"{OUT}/butterfly.safetensors")
+json.dump([k for k, _ in model.named_parameters()], open(f"{OUT}/butterfly-params.json", "w"), indent=1)
 
 noise = torch.cat([torch.randn(1, 3, H, W, generator=torch.Generator().manual_seed(s)) for s in range(N)])
 
