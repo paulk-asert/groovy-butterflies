@@ -149,3 +149,7 @@ Findings:
   Linux). It still passes `--no-fallback`, which GraalVM 25.2 reports as deprecated.
 - The Leyden cache warns that it skips Groovy's shaded ASM classes ("Unlinked class not
   supported"); it is used anyway.
+- **Groovy 6 works too:** `GRAALVM_HOME=... ./gradlew -PgroovyVersion=6.0.1 nativeSample` builds
+  everything except the viewer (groovy-fx is Groovy 7). groovy-6.0.1.jar ships its reachability
+  metadata as well; timings (median of 3): JVM 2.04 s, JVM + AOT cache 1.76 s, native 1.13 s,
+  all three PNGs byte-identical.

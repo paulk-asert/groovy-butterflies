@@ -38,10 +38,14 @@ def javafxPlatform = {
     os.contains('mac') ? (arm ? 'mac-aarch64' : 'mac') : os.contains('win') ? 'win' : (arm ? 'linux-aarch64' : 'linux')
 }()
 
+// groovy-fx (the viewer) needs Groovy 7; everything else also builds with Groovy 6 (-PgroovyVersion=6.0.1)
+def groovy7 = groovyVersion.startsWith('7')
+sourceSets.main.groovy { if (!groovy7) exclude 'Viewer.groovy' }
+
 dependencies {
     implementation "org.apache.groovy:groovy:$groovyVersion"
     implementation "org.apache.groovy:groovy-json:$groovyVersion"
-    implementation "org.apache.groovy:groovy-fx:$groovyVersion"
+    if (groovy7) implementation "org.apache.groovy:groovy-fx:$groovyVersion"
     ['base', 'graphics', 'controls'].each {
         implementation "org.openjfx:javafx-$it:$javafxVersion:$javafxPlatform"
     }
