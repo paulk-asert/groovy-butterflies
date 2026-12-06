@@ -24,8 +24,33 @@ import ai.beestream.jitnn.Tensor
 import ai.beestream.jitnn.nn.Conv2d
 import ai.beestream.jitnn.nn.Module
 import ai.beestream.jitnn.nn.Sequential
+import ai.beestream.jitnn.io.StateDict
+import groovy.json.JsonSlurper
+
+import java.nio.file.Path
 
 class HalfUNet extends Module {
+    // weights saved by Train.groovy (jitNN's own state dict)
+    static HalfUNet load(Path weights) {
+        new HalfUNet().tap {
+            train(false)
+            loadStateDict(StateDict.load(weights))
+        }
+    }
+
+    // Justin's trained PyTorch weights, by name, in the order PyTorch registers them
+    static HalfUNet fromPyTorch(Path safetensors, Path names) {
+        def weights = StateDict.load(safetensors)
+        new HalfUNet().tap { net ->
+            net.train(false)
+            List<String> order = new JsonSlurper().parse(names.toFile())
+            assert order.size() == net.parameters().size()
+            [net.parameters(), order].transpose().each { Tensor p, String name ->
+                p.copyFrom(weights.tensor(name).toFloatArray())
+            }
+        }
+    }
+
     private long seed
 
     // A 3x3 convolution; when its weights are big, split into a depthwise 3x3 (each channel

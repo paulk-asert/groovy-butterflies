@@ -20,20 +20,12 @@
 import ai.beestream.jitnn.Grad
 import ai.beestream.jitnn.JitnnRuntime
 import ai.beestream.jitnn.Tensor
-import ai.beestream.jitnn.io.StateDict
-import groovy.json.JsonSlurper
 
 import static Diffusion.*
 
 def models = new File(args ? args[0] : 'models')
 println "jitNN backend: ${JitnnRuntime.backend()}${JitnnRuntime.onMetal() ? ' (Metal)' : ''}"
-def model = new HalfUNet().train(false)
-def names = new JsonSlurper().parse(new File(models, 'butterfly-params.json'))
-def weights = StateDict.load(new File(models, 'butterfly.safetensors').toPath())
-assert names.size() == model.parameters().size()
-[model.parameters(), names].transpose().each { Tensor p, String name ->
-    p.copyFrom(weights.tensor(name).toFloatArray())
-}
+def model = HalfUNet.fromPyTorch(new File(models, 'butterfly.safetensors').toPath(), new File(models, 'butterfly-params.json').toPath())
 printf '%d parameters loaded%n', model.parameterCount()
 
 float[] noise = readFloats(new File(models, 'ref/noise.bin'))

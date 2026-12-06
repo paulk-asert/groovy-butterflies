@@ -70,3 +70,34 @@ The raw model draws recognisable butterflies after 2,000 steps (under 2 minutes)
 After 20,000 steps (EMA weights, 10 sampling steps, the same 32 starting noises; final loss 0.076):
 
 ![Butterflies from the Groovy-trained network](docs/groovy-trained-20000.png)
+
+## Step 3: a groovy-fx viewer
+
+`Viewer.groovy` is a desktop take on Justin's CoreS3 app, built with Groovy 7's incubating
+`groovy-fx` module (`SceneGraphBuilder`, `fxBuilder`/`fx`/`fxLater`). It draws a butterfly from
+noise, showing the network's clean guess after every step, with a strip of the per-step guesses.
+Choose the network (trained in Groovy, or Justin's PyTorch weights), the number of steps
+(5/7/10/20), a pause between steps to watch it form, and "Same seed" to compare on the same noise.
+
+```bash
+# Groovy 7 snapshot first: in apache/groovy, ./gradlew publishToMavenLocal -x test -x javadoc -x groovydoc -x asciidoctor
+./gradlew runViewerGpu
+./gradlew runViewerGpu -Pshot=out/viewer.png -Pnet=justin -Psteps=20 -Pseed=7   # snapshot and exit
+```
+
+| | Network time per butterfly |
+|---|---|
+| CoreS3 (ESP32-S3, 8-bit), 10 steps | ~3.2 s (Justin's README; ~4.6 s for 20 steps of the model alone was before he halved the steps) |
+| M4 Pro GPU via jitNN/TornadoVM Metal, 10 steps | ~38 ms |
+| M4 Pro GPU, 20 steps | ~68 ms |
+
+The first run of each network compiles its GPU plan (~2 s), so the viewer warms both up first.
+
+![The viewer, Groovy-trained network](docs/viewer-groovy-10.png)
+
+Gotchas met on the way:
+- `0xff000000 | rgb` is a `Long` in Groovy (the literal doesn't fit an `int`), so JavaFX's
+  `setArgb(int, int, int)` isn't found; `0xff << 24 | rgb` stays an `int`.
+- An exception in `fxBuilder`/`fx` on the main thread kills `main`, but the JavaFX thread keeps
+  the JVM (and an empty window) alive; the viewer catches it and exits.
+- JavaFX is on the class path (not the module path), alongside TornadoVM's modules; that works.

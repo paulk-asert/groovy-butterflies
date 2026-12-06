@@ -28,12 +28,23 @@ java {
 }
 
 repositories {
+    mavenLocal()     // Groovy 7 snapshot (groovy-fx), from ./gradlew publishToMavenLocal in apache/groovy
     mavenCentral()
 }
+
+// JavaFX ships one jar per platform
+def javafxPlatform = {
+    def os = System.getProperty('os.name').toLowerCase(), arm = System.getProperty('os.arch') in ['aarch64', 'arm64']
+    os.contains('mac') ? (arm ? 'mac-aarch64' : 'mac') : os.contains('win') ? 'win' : (arm ? 'linux-aarch64' : 'linux')
+}()
 
 dependencies {
     implementation "org.apache.groovy:groovy:$groovyVersion"
     implementation "org.apache.groovy:groovy-json:$groovyVersion"
+    implementation "org.apache.groovy:groovy-fx:$groovyVersion"
+    ['base', 'graphics', 'controls'].each {
+        implementation "org.openjfx:javafx-$it:$javafxVersion:$javafxPlatform"
+    }
     // Parquet: LocalInputFile + the example Group API, with our own Snappy codec factory.
     // parquet-hadoop leaves Hadoop to the user ('provided'), but ParquetReadOptions.Builder still
     // loads a few Hadoop classes (and Groovy's compiler reads every ParquetFileReader signature),
@@ -65,14 +76,14 @@ def argfile = tasks.register('tornadoArgfile') {
 def launcher = javaToolchains.launcherFor { languageVersion = JavaLanguageVersion.of(25) }
 
 // one task per script and backend: runXxxCpu (Vector API) and runXxxGpu (TornadoVM, Metal on a Mac)
-['OnnxCheck', 'WeightsCheck', 'Train'].each { name ->
+['OnnxCheck', 'WeightsCheck', 'Train', 'Viewer'].each { name ->
     tasks.register("run${name}Cpu", JavaExec) {
         group = 'butterflies'
         javaLauncher = launcher
         classpath = sourceSets.main.runtimeClasspath
         mainClass = name
         args file('models').path
-        systemProperties project.properties.subMap(['steps', 'batch', 'lr', 'every'])
+        systemProperties project.properties.subMap(['steps', 'batch', 'lr', 'every', 'shot', 'net', 'seed'])
         jvmArgs '--add-modules', 'jdk.incubator.vector', '--enable-native-access=ALL-UNNAMED', '-Djitnn.backend=cpu'
     }
     tasks.register("run${name}Gpu", JavaExec) {
@@ -82,7 +93,7 @@ def launcher = javaToolchains.launcherFor { languageVersion = JavaLanguageVersio
         classpath = sourceSets.main.runtimeClasspath.filter { !it.name.startsWith('tornado-api') }
         mainClass = name
         args file('models').path
-        systemProperties project.properties.subMap(['steps', 'batch', 'lr', 'every'])
+        systemProperties project.properties.subMap(['steps', 'batch', 'lr', 'every', 'shot', 'net', 'seed'])
         jvmArgs "@${layout.buildDirectory.file('tornado.args').get().asFile}"
         jvmArgs((providers.gradleProperty('jitnnFlags').getOrElse('')).tokenize())
     }

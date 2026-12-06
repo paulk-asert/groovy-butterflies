@@ -107,6 +107,15 @@ class Diffusion {
         [max: max, mean: sum / a.length]
     }
 
+    // the colour of pixel (r, c) of half i, as 0xRRGGBB
+    static int rgb(float[] x, int i, int r, int c) {
+        int rgb = 0
+        for (int ch in 0..<C) {
+            rgb = (rgb << 8) | (int) Math.clamp(Math.round((x[i * SIZE + ch * PLANE + r * W + c] + 1) * 127.5d), 0L, 255L)
+        }
+        rgb
+    }
+
     // whole butterflies: each left half beside its mirror image, in a grid, scaled up
     static BufferedImage grid(float[] x, int cols = 8, int scale = 2) {
         int n = x.length.intdiv(SIZE), rows = (n + cols - 1).intdiv(cols)
@@ -119,12 +128,7 @@ class Diffusion {
         for (int i in 0..<n) {
             int ox = (i % cols) * cw, oy = i.intdiv(cols) * chh
             for (int r in 0..<H) for (int col in 0..<2 * W) {
-                int c = col < W ? col : 2 * W - 1 - col
-                int rgb = 0
-                for (int ch in 0..<C) {
-                    int v = (int) Math.clamp(Math.round((x[i * SIZE + ch * PLANE + r * W + c] + 1) * 127.5d), 0L, 255L)
-                    rgb = (rgb << 8) | v
-                }
+                int rgb = rgb(x, i, r, col < W ? col : 2 * W - 1 - col)
                 for (int dy in 0..<scale) for (int dx in 0..<scale) img.setRGB((ox + col) * scale + dx, (oy + r) * scale + dy, rgb)
             }
         }
