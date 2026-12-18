@@ -153,3 +153,12 @@ Findings:
   everything except the viewer (groovy-fx is Groovy 7). groovy-6.0.1.jar ships its reachability
   metadata as well; timings (median of 3): JVM 2.04 s, JVM + AOT cache 1.76 s, native 1.13 s,
   all three PNGs byte-identical.
+
+## Step 5: a Jupyter notebook
+
+[notebooks/butterflies.ipynb](notebooks/butterflies.ipynb) does what the viewer does, in Jupyter with
+the [groovy-jupyter](https://github.com/paulk-asert/groovy-jupyter) kernel (0.2.0 or later, on JDK 22+):
+a butterfly forms from noise in place, one step at a time, then eight from each network. Its first
+cell, `profile 'jitnn-gpu'`, grabs jitNN 0.1.0 and TornadoVM 8.3.0 from Maven Central, so it needs no
+TornadoVM install, and falls back to the CPU without a GPU. It uses the networks from steps 1 and 2.
+On the M4 Pro's GPU, 10 steps for eight butterflies take about 35 ms.
