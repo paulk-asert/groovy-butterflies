@@ -6,3 +6,4 @@ python/.venv/
 data/
 out/
 models/
+.DS_Store
